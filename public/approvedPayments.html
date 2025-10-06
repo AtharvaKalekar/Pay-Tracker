@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Approved Payments</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="logo"><span class="dot"></span> PayTrackr</div>
+      <nav class="menu">
+        <a href="/dashboard.html">Dashboard</a>
+        <a href="/addPayment.html">Add Payment</a>
+        <a href="/paymentList.html">Payments</a>
+        <a class="active" href="/approvedPayments.html">Approved Payments</a>
+        <a href="/reports.html">Reports</a>
+        <a href="/profile.html">Profile</a>
+      </nav>
+      <div class="bottom">
+        <button class="ghost" id="logoutBtn" type="button">Log out</button>
+      </div>
+    </aside>
+    <main class="content">
+      <div class="topbar">
+        <div>
+          <h2 style="margin:0">Approved Payments</h2>
+          <div class="muted">Processed/approved items</div>
+        </div>
+        <div class="actions">
+          <button id="themeToggle" class="secondary" type="button">Toggle theme</button>
+        </div>
+      </div>
+      <div class="widget-card">
+        <h3 style="margin:0 0 8px 0;">Approved Payments · Flow</h3>
+        <p class="muted" style="margin:0 0 12px 0;">A quick look at how payments move from pending to approved. Use filters to focus on what matters.</p>
+        <div class="guidance-visual" aria-hidden="true">
+          <svg viewBox="0 0 600 260" xmlns="http://www.w3.org/2000/svg">
+            <!-- Left: pending card -->
+            <g class="float" opacity="0.9">
+              <rect x="40" y="40" rx="10" ry="10" width="180" height="110" fill="rgba(255,255,255,0.75)" stroke="var(--border)"/>
+              <rect x="60" y="62" rx="6" ry="6" width="120" height="10" fill="rgba(59,130,246,.35)" />
+              <rect x="60" y="82" rx="6" ry="6" width="90" height="10" fill="rgba(59,130,246,.20)" />
+              <rect x="60" y="102" rx="6" ry="6" width="70" height="10" fill="rgba(59,130,246,.20)" />
+              <text x="60" y="130" fill="rgba(11,18,32,.7)" font-size="12">Status: pending</text>
+            </g>
+
+            <!-- Right: approved card -->
+            <g class="float2" opacity="0.95">
+              <rect x="380" y="80" rx="10" ry="10" width="180" height="110" fill="rgba(255,255,255,0.85)" stroke="var(--border)"/>
+              <rect x="400" y="102" rx="6" ry="6" width="120" height="10" fill="rgba(34,211,238,.35)" />
+              <rect x="400" y="122" rx="6" ry="6" width="90" height="10" fill="rgba(34,211,238,.18)" />
+              <g transform="translate(550,120)">
+                <circle cx="0" cy="0" r="14" fill="rgba(16,185,129,.85)" />
+                <path d="M -5 0 L -1 4 L 6 -4" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" />
+              </g>
+              <text x="400" y="150" fill="rgba(11,18,32,.7)" font-size="12">Status: approved</text>
+            </g>
+
+            <!-- Flow line from pending to approved -->
+            <path class="dash" d="M230,95 C300,40 350,40 380,115" stroke="rgba(59,130,246,.45)" stroke-width="2" fill="none" />
+          </svg>
+        </div>
+      </div>
+      <div class="container">
+        <div class="row">
+          <div class="widget-card">
+            <div class="row">
+              <select id="fCategory"><option value="">All Categories</option></select>
+              <select id="fDept"><option value="">All Departments</option></select>
+              <select id="fPriority">
+                <option value="">All Priorities</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="widget-card">
+        <table id="tbl">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Amount</th>
+          <th>Category</th>
+          <th>Department</th>
+          <th>Vendor</th>
+          <th>Priority</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+  <script type="module">
+    import { authFetch, logout, initTheme, toggleTheme, getCurrentTheme } from '/app.js';
+    // Init theme and wire toggle
+    initTheme();
+    const tBtn = document.getElementById('themeToggle');
+    if(tBtn){
+      const setLabel = () => { tBtn.textContent = getCurrentTheme()==='dark' ? 'Light mode' : 'Dark mode'; };
+      setLabel();
+      tBtn.addEventListener('click', ()=>{ toggleTheme(); setLabel(); });
+    }
+    async function fetchJSON(url){ const r=await authFetch(url); if(!r.ok) throw new Error('fail'); return r.json(); }
+    function render(rows){
+      const tb=document.querySelector('#tbl tbody');
+      tb.innerHTML='';
+      if(!rows.length){
+        const tr=document.createElement('tr');
+        const td=document.createElement('td');
+        td.colSpan=7; td.className='empty'; td.textContent='No approved payments found.';
+        tr.appendChild(td); tb.appendChild(tr); return;
+      }
+      for(const p of rows){
+        const tr=document.createElement('tr');
+        tr.innerHTML = `<td>${p.paymentId||''}</td><td>${p.amount||''}</td><td>${p.category||''}</td><td>${p.department||''}</td><td>${p.vendor||''}</td><td>${p.priority||''}</td><td>${p.status||''}</td>`;
+        tb.appendChild(tr);
+      }
+    }
+
+    function applyFilters(items){
+      const c=fCategory.value,d=fDept.value,p=fPriority.value;
+      return items.filter(x => (!c||x.category===c) && (!d||x.department===d) && (!p||String(x.priority)===p));
+    }
+
+    async function load(){
+      const data = await fetchJSON('/payments?status=processed');
+      const categories=[...new Set(data.map(x=>x.category).filter(Boolean))];
+      const depts=[...new Set(data.map(x=>x.department).filter(Boolean))];
+      fCategory.innerHTML='<option value="">All Categories</option>'+categories.map(x=>`<option>${x}</option>`).join('');
+      fDept.innerHTML='<option value="">All Departments</option>'+depts.map(x=>`<option>${x}</option>`).join('');
+      render(applyFilters(data));
+      [fCategory,fDept,fPriority].forEach(el=>el.onchange=()=>render(applyFilters(data)));
+    }
+    load();
+    // Logout wiring
+    document.getElementById('logoutBtn')?.addEventListener('click', logout);
+  </script>
+</body>
+</html>

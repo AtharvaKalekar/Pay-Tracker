@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pending & Overdue Payments</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="logo"><span class="dot"></span> PayTrackr</div>
+      <nav class="menu">
+        <a href="/dashboard.html">Dashboard</a>
+        <a href="/reports.html" class="active">Reports</a>
+      </nav>
+      <div class="bottom">
+        <button class="ghost" id="logoutBtn" type="button">Log out</button>
+      </div>
+    </aside>
+    <main class="content">
+      <div class="topbar">
+        <div>
+          <h2 style="margin:0">Pending & Overdue Payments</h2>
+          <div class="muted">Filter, prioritize, and take action</div>
+        </div>
+        <div class="actions" style="gap:.5rem; display:flex; align-items:center; flex-wrap:wrap;">
+          <label>Sort
+            <select id="sortBy">
+              <option value="dueDate">By Due Date</option>
+              <option value="priority">By Priority</option>
+              <option value="amount">By Amount</option>
+            </select>
+          </label>
+          <label>Priority
+            <select id="priority">
+              <option value="">All</option>
+              <option value="1">1 (High)</option>
+              <option value="2">2 (Medium)</option>
+              <option value="3">3 (Normal)</option>
+            </select>
+          </label>
+          <label>Vendor
+            <select id="vendor"><option value="">All</option></select>
+          </label>
+          <button id="refreshBtn">Apply</button>
+        </div>
+      </div>
+
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <div class="label">Pending Payments</div>
+          <div class="value" id="kpiPending">—</div>
+          <div class="sub">Count</div>
+        </div>
+        <div class="kpi-card">
+          <div class="label">Overdue</div>
+          <div class="value" id="kpiOverdue">—</div>
+          <div class="sub">Count</div>
+        </div>
+        <div class="kpi-card">
+          <div class="label">Total Amount</div>
+          <div class="value" id="kpiTotal">—</div>
+          <div class="sub">Including overdue</div>
+        </div>
+      </section>
+
+      <section class="widget-grid">
+        <div class="widget-card">
+          <h3>Overdue</h3>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Vendor</th>
+                  <th>Department</th>
+                  <th>Category</th>
+                  <th class="right">Amount</th>
+                  <th class="right">Due</th>
+                  <th class="center">Priority</th>
+                  <th class="center">Urgency</th>
+                  <th class="center">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="rowsOverdue"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="widget-card">
+          <h3>Upcoming</h3>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Vendor</th>
+                  <th>Department</th>
+                  <th>Category</th>
+                  <th class="right">Amount</th>
+                  <th class="right">Due</th>
+                  <th class="center">Priority</th>
+                  <th class="center">Urgency</th>
+                  <th class="center">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="rowsUpcoming"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module">
+    import { authFetch, logout } from '/app.js';
+    function currency(n){ return new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(n||0); }
+
+    const sortSel = document.getElementById('sortBy');
+    const priSel = document.getElementById('priority');
+    const venSel = document.getElementById('vendor');
+
+    async function load(){
+      const params = new URLSearchParams();
+      if (sortSel.value) params.set('sortBy', sortSel.value);
+      if (priSel.value) params.set('priority', priSel.value);
+      if (venSel.value) params.set('vendor', venSel.value);
+
+      const res = await authFetch(`/reports/pending-overdue?${params.toString()}`);
+      if(!res.ok){ alert('Failed to load'); return; }
+      const data = await res.json();
+
+      // KPIs
+      document.getElementById('kpiPending').textContent = data.summary?.totalPending ?? 0;
+      document.getElementById('kpiOverdue').textContent = data.summary?.totalOverdue ?? 0;
+      document.getElementById('kpiTotal').textContent = currency(data.summary?.totalAmount ?? 0);
+
+      // Populate vendor filter options
+      const vendors = data.filters?.vendors || [];
+      const selected = venSel.value;
+      venSel.innerHTML = '<option value="">All</option>' + vendors.map(v=>`<option ${v===selected?'selected':''} value="${v}">${v}</option>`).join('');
+
+      function rowHtml(p){
+        const due = new Date(p.date);
+        const dueStr = due.toISOString().slice(0,10);
+        const pri = p.priority ?? '-';
+        const urg = p.urgency || '-';
+        return `
+          <tr>
+            <td>${p.vendor||'—'}</td>
+            <td>${p.department||'—'}</td>
+            <td>${p.category||'—'}</td>
+            <td class="right">${currency(p.amount||0)}</td>
+            <td class="right">${dueStr} (${p.daysUntilDue}d)</td>
+            <td class="center">${pri}</td>
+            <td class="center">${urg}</td>
+            <td class="center">
+              <button class="small" data-action="pay" data-id="${p._id}">Mark as Paid</button>
+              <button class="small secondary" data-action="remind" data-id="${p._id}">Send Reminder</button>
+            </td>
+          </tr>`;
+      }
+
+      const overdueTbody = document.getElementById('rowsOverdue');
+      overdueTbody.innerHTML = (data.overdue||[]).map(rowHtml).join('');
+
+      const upcomingTbody = document.getElementById('rowsUpcoming');
+      upcomingTbody.innerHTML = (data.upcoming||[]).map(rowHtml).join('');
+    }
+
+    // Action handlers (delegated)
+    document.addEventListener('click', async (e)=>{
+      const btn = e.target.closest('button[data-action]');
+      if(!btn) return;
+      const id = btn.getAttribute('data-id');
+      const action = btn.getAttribute('data-action');
+      if(action==='pay'){
+        if(!confirm('Mark this payment as paid?')) return;
+        const res = await authFetch(`/reports/mark-paid/${id}`, { method:'POST', headers:{ 'Content-Type':'application/json' } });
+        if(res.ok){ alert('Marked as paid'); load(); } else { const j=await res.json().catch(()=>({})); alert(j?.error||'Failed'); }
+      } else if(action==='remind'){
+        alert('Reminder sent (stub). Integrate email/SMS as needed.');
+      }
+    });
+
+    document.getElementById('refreshBtn').addEventListener('click', load);
+    document.getElementById('logoutBtn')?.addEventListener('click', logout);
+    load();
+  </script>
+</body>
+</html>

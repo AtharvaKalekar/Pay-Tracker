@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="logo"><span class="dot"></span> PayTrackr</div>
+      <nav class="menu">
+        <a class="active" href="/dashboard.html">Dashboard</a>
+        <a href="/addPayment.html">Add Payment</a>
+        <a href="/paymentList.html">Payments</a>
+        <a href="/approvedPayments.html">Approved Payments</a>
+        <a href="/reports.html">Reports</a>
+        <a href="/profile.html">Profile</a>
+      </nav>
+      <div class="bottom">
+        <button class="ghost" id="logoutBtn" type="button">Log out</button>
+      </div>
+    </aside>
+    <main class="content">
+      <div class="topbar">
+        <div>
+          <h2 style="margin:0">Analytics</h2>
+          <div class="muted">Detailed overview of your financial situation</div>
+        </div>
+        <div class="actions">
+          <button id="themeToggle" class="secondary" type="button">Toggle theme</button>
+          <button class="secondary">This month</button>
+          <button>Add new widget</button>
+        </div>
+      </div>
+
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <div class="label">Total expense</div>
+          <div class="value" id="kpiExpense">—</div>
+          <div class="sub" id="kpiExpenseSub">All categories</div>
+        </div>
+        <div class="kpi-card">
+          <div class="label">Salary vs Revenue</div>
+          <div class="value"><span id="kpiSalary">—</span> / <span id="kpiRevenue">—</span></div>
+          <div class="sub">Salary and revenue totals</div>
+        </div>
+        <div class="kpi-card">
+          <div class="label">Recurring share</div>
+          <div class="value" id="kpiRecurring">—</div>
+          <div class="sub">Recurring vs one-time</div>
+        </div>
+      </section>
+
+      <section class="widget-grid">
+        <div class="widget-card">
+          <h3>Total balance overview</h3>
+          <canvas id="trendChart" height="120"></canvas>
+        </div>
+        <div class="widget-card">
+          <h3>Statistics</h3>
+          <canvas id="categoryPie" height="120"></canvas>
+        </div>
+      </section>
+
+      <section class="widget-grid">
+        <div class="widget-card">
+          <h3>Top Vendors</h3>
+          <canvas id="vendorsBar" height="120"></canvas>
+        </div>
+        <div class="widget-card">
+          <h3>Departments</h3>
+          <canvas id="deptBar" height="120"></canvas>
+        </div>
+      </section>
+
+      <p id="alerts" class="muted"></p>
+    </main>
+  </div>
+  <script type="module">
+    import { authFetch, logout, initTheme, toggleTheme, getCurrentTheme } from '/app.js';
+    // Init theme and wire toggle
+    initTheme();
+    const tBtn = document.getElementById('themeToggle');
+    if(tBtn){
+      const setLabel = () => { tBtn.textContent = getCurrentTheme()==='dark' ? 'Light mode' : 'Dark mode'; };
+      setLabel();
+      tBtn.addEventListener('click', ()=>{ toggleTheme(); setLabel(); });
+    }
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js';
+    import { getFirestore, collection, onSnapshot } from 'https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js';
+    async function fetchJSON(url){
+      const res = await authFetch(url);
+      if(!res.ok) throw new Error('Failed '+url);
+      return res.json();
+    }
+
+    function currency(n){ return new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(n||0); }
+
+    const firebaseConfig = { apiKey:'AIzaSyCFNtyfTV9UaqFD_RfjqGAfrY4YbvoibVU', authDomain:'expense-categorization-d5c11.firebaseapp.com', projectId:'expense-categorization-d5c11' };
+    let charts;
+
+    async function render() {
+      const data = await fetchJSON('/dashboard');
+
+      const catLabels = data.byCategory.map(x=>x.category||'Uncategorized');
+      const catValues = data.byCategory.map(x=>x.total);
+      const totalExpense = (catValues||[]).reduce((a,b)=>a+b,0);
+      document.getElementById('kpiExpense').textContent = currency(totalExpense);
+      document.getElementById('kpiExpenseSub').textContent = `${catLabels.length} categories`;
+
+      const deptLabels = data.byDepartment.map(x=>x.department||'General');
+      const deptValues = data.byDepartment.map(x=>x.total);
+
+      const trendLabels = data.monthlyTrends.map(x=>`${x.year}-${String(x.month).padStart(2,'0')}`);
+      const trendValues = data.monthlyTrends.map(x=>x.total);
+
+      const salary = data?.salaryVsRevenue?.salary || 0;
+      const revenue = data?.salaryVsRevenue?.revenue || 0;
+      document.getElementById('kpiSalary').textContent = currency(salary);
+      document.getElementById('kpiRevenue').textContent = currency(revenue);
+
+      const recurringSplit = data.recurringSplit || [];
+      const recurringTotal = recurringSplit.reduce((a,b)=>a+(b.total||0),0) || 0;
+      const recurringPart = recurringSplit.find(x=>x.isRecurring===true)?.total || 0;
+      const recurringPct = recurringTotal ? Math.round((recurringPart/recurringTotal)*100) : 0;
+      document.getElementById('kpiRecurring').textContent = `${recurringPct}%`;
+
+      if (charts) {
+        charts.trend?.destroy(); charts.categoryPie?.destroy(); charts.vendorsBar?.destroy(); charts.deptBar?.destroy();
+      }
+
+      const categoryPie = new Chart(document.getElementById('categoryPie'),{
+        type:'doughnut',
+        data:{ labels:catLabels, datasets:[{ data:catValues, backgroundColor:['#93c5fd','#c7d2fe','#fde68a','#fca5a5','#d8b4fe','#86efac'] }] },
+        options:{ plugins:{ legend:{ position:'bottom' } } }
+      });
+
+      const deptBar = new Chart(document.getElementById('deptBar'),{
+        type:'bar',
+        data:{ labels:deptLabels, datasets:[{ label:'Total', data:deptValues, backgroundColor:'#93c5fd' }] },
+        options:{ scales:{ y:{ beginAtZero:true } } }
+      });
+
+      const trend = new Chart(document.getElementById('trendChart'),{
+        type:'line',
+        data:{ labels:trendLabels, datasets:[{ label:'Monthly', data:trendValues, borderColor:'#60a5fa', backgroundColor:'rgba(96,165,250,.2)', fill:true, tension:.35 }] },
+        options:{ plugins:{ legend:{ display:false } } }
+      });
+
+      const vendorsBar = new Chart(document.getElementById('vendorsBar'),{
+        type:'bar',
+        data:{ labels:(data.topVendors||[]).map(x=>x.vendor), datasets:[{ label:'Spend', data:(data.topVendors||[]).map(x=>x.total), backgroundColor:'#a78bfa' }] },
+        options:{ scales:{ y:{ beginAtZero:true } } }
+      });
+      charts = { trend, categoryPie, vendorsBar, deptBar };
+
+      // Simple alert example: if Maintenance exceeds 100000
+      const maint = data.byCategory.find(x=> (x.category||'').toLowerCase()==='maintenance');
+      if(maint && maint.total > 100000){
+        document.getElementById('alerts').textContent = `Alert: Maintenance high (${currency(maint.total)})`;
+      }
+    }
+    // Initial render
+    render();
+
+    // Realtime listener
+    try {
+      const app = initializeApp(firebaseConfig);
+      const db = getFirestore(app);
+      onSnapshot(collection(db, 'payments'), () => {
+        // Any change → re-fetch aggregated data
+        render();
+      });
+    } catch (e) {
+      console.warn('Realtime disabled:', e?.message || e);
+    }
+    // Logout wiring
+    document.getElementById('logoutBtn')?.addEventListener('click', logout);
+  </script>
+</body>
+</html>
+
+

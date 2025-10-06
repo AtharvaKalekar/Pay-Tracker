@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign Up</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="signup-bg">
+  <div class="auth-centered">
+    <section class="auth-panel">
+      <div style="display:flex; justify-content:flex-end;">
+        <button id="themeToggle" type="button" class="secondary" style="margin-top:0">Toggle theme</button>
+      </div>
+      <div class="brand" style="gap:8px; align-items:center;">
+        <span class="dot"></span>
+        <span style="font-weight:800; font-size:18px;">Studio UI</span>
+      </div>
+      <div>
+        <h1 style="margin:8px 0 0 0;">Join our Network</h1>
+        <p class="muted">Let’s get started with your 30 days trial.</p>
+      </div>
+      <div class="auth-form">
+        <form id="signupForm">
+          <label>Name</label>
+          <input type="text" id="displayName" placeholder="Your full name" />
+          <label>Email</label>
+          <input type="email" id="email" placeholder="you@company.com" required />
+          <label>Password</label>
+          <input type="password" id="password" minlength="6" placeholder="Create a password" required />
+          <div class="muted small">Must be at least 6 characters</div>
+          <label>Confirm Password</label>
+          <input type="password" id="confirm" minlength="6" placeholder="Re-enter password" required />
+          <div class="row">
+            <div>
+              <label>Phone</label>
+              <input id="sPhone" placeholder="+91 ..." />
+            </div>
+            <div>
+              <label>Department</label>
+              <input id="sDepartment" placeholder="Finance / IT / HR" />
+            </div>
+          </div>
+          <label>Role</label>
+          <select id="sRole">
+            <option value="manager">Manager</option>
+            <option value="employee" selected>Employee</option>
+          </select>
+          <div class="auth-actions">
+            <button type="submit">Create account</button>
+            <button id="googleBtn" type="button" class="google-btn">
+              <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google"/>
+              Sign up with Google
+            </button>
+          </div>
+          <div id="msg" class="muted small"></div>
+        </form>
+      </div>
+      <p class="muted">Already have an account? <a href="/index.html">Sign in</a></p>
+    </section>
+  </div>
+  <script type="module">
+    import { initTheme, toggleTheme, getCurrentTheme } from '/app.js';
+    initTheme();
+    const tBtn = document.getElementById('themeToggle');
+    if(tBtn){
+      const setLabel = () => { tBtn.textContent = getCurrentTheme()==='dark' ? 'Light mode' : 'Dark mode'; };
+      setLabel();
+      tBtn.addEventListener('click', ()=>{ toggleTheme(); setLabel(); });
+    }
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js';
+    import { getAuth, setPersistence, browserLocalPersistence, createUserWithEmailAndPassword, updateProfile, GoogleAuthProvider, signInWithPopup } from 'https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js';
+    import { getFirestore, doc, setDoc } from 'https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js';
+
+    // Firebase project config (public web config)
+    const firebaseConfig = {
+      apiKey: "AIzaSyCFNtyfTV9UaqFD_RfjqGAfrY4YbvoibVU",
+      authDomain: "expense-categorization-d5c11.firebaseapp.com",
+      projectId: "expense-categorization-d5c11"
+    };
+
+    let auth;
+    const dbInit = {};
+    (async () => {
+      try {
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        await setPersistence(auth, browserLocalPersistence);
+        dbInit.db = getFirestore(app);
+      } catch(e) {
+        console.warn('Firebase not configured or init failed:', e?.message || e);
+      }
+    })();
+
+    const msg = document.getElementById('msg');
+    document.getElementById('signupForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      msg.textContent = '';
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      const confirm = document.getElementById('confirm').value;
+      const displayName = document.getElementById('displayName').value.trim();
+      const phone = document.getElementById('sPhone').value.trim();
+      const department = document.getElementById('sDepartment').value.trim();
+      const role = document.getElementById('sRole').value.trim();
+
+      if (password !== confirm) { msg.textContent = 'Passwords do not match'; return; }
+
+      if (!auth) {
+        // Dev fallback: skip live signup, go to dashboard
+        localStorage.removeItem('idToken');
+        window.location.href = '/dashboard.html';
+        return;
+      }
+
+      try {
+        const cred = await createUserWithEmailAndPassword(auth, email, password);
+        if (displayName) { await updateProfile(cred.user, { displayName }); }
+        // persist extended fields to Firestore
+        if (dbInit.db) {
+          await setDoc(doc(dbInit.db, 'users', cred.user.uid), { phone: phone||null, department: department||null, role: role||'employee', createdAt: new Date() }, { merge: true });
+        }
+        try {
+          localStorage.setItem('role', role || 'employee');
+          if (phone) localStorage.setItem('phone', phone);
+          if (department) localStorage.setItem('department', department);
+        } catch {}
+        const token = await cred.user.getIdToken();
+        localStorage.setItem('idToken', token);
+        window.location.href = '/dashboard.html';
+      } catch (err) {
+        let message = err?.message || 'Signup failed';
+        if (err?.code === 'auth/operation-not-allowed') message = 'Enable Email/Password provider in Firebase console.';
+        if (err?.code === 'auth/email-already-in-use') message = 'Email already in use. Try logging in.';
+        if (err?.code === 'auth/invalid-email') message = 'Invalid email address.';
+        if (err?.code === 'auth/weak-password') message = 'Password should be at least 6 characters.';
+        msg.textContent = message;
+      }
+    });
+
+    // Google sign-up (sign-in) flow
+    document.getElementById('googleBtn').addEventListener('click', async () => {
+      if(!auth){ window.location.href='/dashboard.html'; return; }
+      try{
+        const provider = new GoogleAuthProvider();
+        const cred = await signInWithPopup(auth, provider);
+        // also persist extended fields from form if provided
+        const phone = document.getElementById('sPhone').value.trim();
+        const department = document.getElementById('sDepartment').value.trim();
+        const role = document.getElementById('sRole').value.trim();
+        if (dbInit.db) {
+          await setDoc(doc(dbInit.db, 'users', cred.user.uid), { phone: phone||null, department: department||null, role: role||'employee', createdAt: new Date() }, { merge: true });
+        }
+        try { localStorage.setItem('role', role || 'employee'); } catch {}
+        const token = await cred.user.getIdToken();
+        localStorage.setItem('idToken', token);
+        window.location.href = '/dashboard.html';
+      }catch(err){ msg.textContent = err?.message || 'Google sign-in failed'; }
+    });
+  </script>
+</body>
+</html>

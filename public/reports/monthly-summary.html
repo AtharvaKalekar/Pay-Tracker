@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monthly Expense Summary</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="logo"><span class="dot"></span> PayTrackr</div>
+      <nav class="menu">
+        <a href="/dashboard.html">Dashboard</a>
+        <a href="/reports.html" class="active">Reports</a>
+      </nav>
+      <div class="bottom">
+        <button class="ghost" id="logoutBtn" type="button">Log out</button>
+      </div>
+    </aside>
+    <main class="content">
+      <div class="topbar">
+        <div>
+          <h2 style="margin:0">Monthly Expense Summary</h2>
+          <div class="muted">Totals, category breakdown, and insights</div>
+        </div>
+        <div class="actions">
+          <select id="month"></select>
+          <select id="year"></select>
+          <button id="refreshBtn">Refresh</button>
+        </div>
+      </div>
+
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <div class="label">Total Expense</div>
+          <div class="value" id="kpiTotal">—</div>
+          <div class="sub" id="kpiPeriod">—</div>
+        </div>
+        <div class="kpi-card">
+          <div class="label">MoM Change</div>
+          <div class="value" id="kpiMoM">—</div>
+          <div class="sub">vs previous month</div>
+        </div>
+      </section>
+
+      <section class="widget-grid">
+        <div class="widget-card">
+          <h3>Monthly Totals</h3>
+          <canvas id="barTotals" height="120"></canvas>
+        </div>
+        <div class="widget-card">
+          <h3>Category Distribution</h3>
+          <canvas id="pieCategories" height="120"></canvas>
+        </div>
+      </section>
+
+      <section class="widget-card">
+        <h3>Insights</h3>
+        <ul id="insights" class="muted"></ul>
+      </section>
+    </main>
+  </div>
+  <script type="module">
+    import { authFetch, logout } from '/app.js';
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const monthSel = document.getElementById('month');
+    const yearSel = document.getElementById('year');
+    const now = new Date();
+    for(let i=1;i<=12;i++){ const o=document.createElement('option'); o.value=i; o.text=months[i-1]; if(i===now.getMonth()+1) o.selected=true; monthSel.appendChild(o); }
+    for(let y=now.getFullYear()-3;y<=now.getFullYear();y++){ const o=document.createElement('option'); o.value=y; o.text=y; if(y===now.getFullYear()) o.selected=true; yearSel.appendChild(o); }
+
+    let charts={};
+    function currency(n){ return new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(n||0); }
+
+    async function load(){
+      const y=yearSel.value, m=monthSel.value;
+      const res = await authFetch(`/reports/monthly-expense-summary?year=${y}&month=${m}`);
+      if(!res.ok){
+        const text = await res.text().catch(()=> '');
+        alert(`Failed to load Monthly Expense Summary (HTTP ${res.status}).\n${text?.slice(0,200)}`);
+        return;
+      }
+      const data = await res.json();
+
+      document.getElementById('kpiTotal').textContent = currency(data.totalAmount);
+      document.getElementById('kpiPeriod').textContent = data.period;
+      const mom = Math.round((data.monthOverMonthChange||0)*10)/10;
+      document.getElementById('kpiMoM').textContent = (mom>0?'+':'')+mom+'%';
+
+      // charts
+      charts.barTotals?.destroy();
+      charts.pieCategories?.destroy();
+
+      const catLabels = data.categoryBreakdown.map(x=>x.category||'Uncategorized');
+      const catTotals = data.categoryBreakdown.map(x=>x.total);
+
+      charts.barTotals = new Chart(document.getElementById('barTotals'),{
+        type:'bar',
+        data:{ labels:catLabels, datasets:[{ label:'Total', data:catTotals, backgroundColor:'#60a5fa' }] },
+        options:{ scales:{ y:{ beginAtZero:true } } }
+      });
+
+      charts.pieCategories = new Chart(document.getElementById('pieCategories'),{
+        type:'pie',
+        data:{ labels:catLabels, datasets:[{ data:catTotals, backgroundColor:['#93c5fd','#c7d2fe','#fde68a','#fca5a5','#d8b4fe','#86efac'] }] },
+        options:{ plugins:{ legend:{ position:'bottom' } } }
+      });
+
+      const ins = document.getElementById('insights');
+      ins.innerHTML = '';
+      (data.insights||[]).forEach(it=>{
+        const li=document.createElement('li');
+        li.textContent = it.message;
+        ins.appendChild(li);
+      });
+    }
+
+    document.getElementById('refreshBtn').addEventListener('click', load);
+    document.getElementById('logoutBtn')?.addEventListener('click', logout);
+    load();
+  </script>
+</body>
+</html>

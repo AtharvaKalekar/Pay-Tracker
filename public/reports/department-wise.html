@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Department-Wise Expenses</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="logo"><span class="dot"></span> PayTrackr</div>
+      <nav class="menu">
+        <a href="/dashboard.html">Dashboard</a>
+        <a href="/reports.html" class="active">Reports</a>
+      </nav>
+      <div class="bottom">
+        <button class="ghost" id="logoutBtn" type="button">Log out</button>
+      </div>
+    </aside>
+    <main class="content">
+      <div class="topbar">
+        <div>
+          <h2 style="margin:0">Department-Wise Expense Report</h2>
+          <div class="muted">Compare spend, transactions, and budget utilization</div>
+        </div>
+        <div class="actions">
+          <select id="month"></select>
+          <select id="year"></select>
+          <button id="refreshBtn">Refresh</button>
+        </div>
+      </div>
+
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <div class="label">Total Expense</div>
+          <div class="value" id="kpiTotal">—</div>
+          <div class="sub" id="kpiPeriod">—</div>
+        </div>
+        <div class="kpi-card">
+          <div class="label">Departments</div>
+          <div class="value" id="kpiDeptCount">—</div>
+          <div class="sub">with spend this period</div>
+        </div>
+      </section>
+
+      <section class="widget-grid">
+        <div class="widget-card">
+          <h3>Department Comparison</h3>
+          <canvas id="deptBar" height="140"></canvas>
+        </div>
+        <div class="widget-card">
+          <h3>Details</h3>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Department</th>
+                  <th class="right">Transactions</th>
+                  <th class="right">Total Expense</th>
+                  <th class="right">% of Total</th>
+                  <th class="right">Budget</th>
+                  <th class="right">Utilization</th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module">
+    import { authFetch, logout } from '/app.js';
+
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const monthSel = document.getElementById('month');
+    const yearSel = document.getElementById('year');
+    const now = new Date();
+    for(let i=1;i<=12;i++){ const o=document.createElement('option'); o.value=i; o.text=months[i-1]; if(i===now.getMonth()+1) o.selected=true; monthSel.appendChild(o); }
+    for(let y=now.getFullYear()-3;y<=now.getFullYear();y++){ const o=document.createElement('option'); o.value=y; o.text=y; if(y===now.getFullYear()) o.selected=true; yearSel.appendChild(o); }
+
+    function currency(n){ return new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(n||0); }
+    function pct(n){ return (n||0).toString()+"%"; }
+
+    let chart;
+    async function load(){
+      const y=yearSel.value, m=monthSel.value;
+      const res = await authFetch(`/reports/department-wise?year=${y}&month=${m}`);
+      if(!res.ok){ alert('Failed to load report'); return; }
+      const data = await res.json();
+
+      document.getElementById('kpiPeriod').textContent = data.period;
+      document.getElementById('kpiTotal').textContent = currency(data.grandTotal||0);
+      document.getElementById('kpiDeptCount').textContent = (data.departments||[]).length;
+
+      const labels = data.departments.map(d=>d.department||'—');
+      const totals = data.departments.map(d=>d.totalExpense||0);
+
+      // Horizontal bar chart
+      if(chart) chart.destroy();
+      chart = new Chart(document.getElementById('deptBar'),{
+        type:'bar',
+        data:{ labels, datasets:[{ label:'Total Expense', data:totals, backgroundColor:'#93c5fd' }] },
+        options:{ indexAxis:'y', scales:{ x:{ beginAtZero:true } } }
+      });
+
+      const tbody = document.getElementById('rows');
+      tbody.innerHTML = '';
+      (data.departments||[]).forEach(d=>{
+        const tr=document.createElement('tr');
+        tr.innerHTML = `
+          <td>${d.department||'—'}</td>
+          <td class="right">${d.transactionCount||0}</td>
+          <td class="right">${currency(d.totalExpense||0)}</td>
+          <td class="right">${pct(d.percentOfTotal||0)}</td>
+          <td class="right">${currency(d.budget||0)}</td>
+          <td class="right">${pct(d.budgetUtilization||0)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    document.getElementById('refreshBtn').addEventListener('click', load);
+    document.getElementById('logoutBtn')?.addEventListener('click', logout);
+    load();
+  </script>
+</body>
+</html>

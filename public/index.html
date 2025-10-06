@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PayTrackr · Login</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="signup-bg">
+  <div class="auth-centered">
+    <section class="auth-panel">
+      <div style="display:flex; justify-content:flex-end;">
+        <button id="themeToggle" type="button" class="secondary" style="margin-top:0">Toggle theme</button>
+      </div>
+      <div class="brand" style="gap:8px; align-items:center;">
+        <span class="dot"></span>
+        <span style="font-weight:800; font-size:18px;">PayTrackr</span>
+      </div>
+      <div>
+        <h1 style="margin:8px 0 0 0;">Welcome back</h1>
+        <p class="muted">Log in to continue managing expenses</p>
+      </div>
+      <div class="auth-form">
+        <form id="loginForm">
+          <label>Email</label>
+          <input type="email" id="email" autocomplete="username" placeholder="you@company.com" required />
+          <label>Password</label>
+          <input type="password" id="password" autocomplete="current-password" placeholder="Your password" required />
+          <div class="auth-actions">
+            <button type="submit">Login</button>
+            <button id="googleBtn" type="button" class="google-btn">
+              <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google"/>
+              Sign in with Google
+            </button>
+          </div>
+          <div id="msg" class="muted small"></div>
+        </form>
+      </div>
+      <p class="muted">No account? <a href="/signup.html">Create one</a></p>
+    </section>
+  </div>
+  <script type="module">
+    import { initTheme, toggleTheme, getCurrentTheme } from '/app.js';
+    // Init theme early
+    initTheme();
+    // Wire up toggle
+    const tBtn = document.getElementById('themeToggle');
+    if(tBtn){
+      const setLabel = () => { tBtn.textContent = getCurrentTheme()==='dark' ? 'Light mode' : 'Dark mode'; };
+      setLabel();
+      tBtn.addEventListener('click', ()=>{ toggleTheme(); setLabel(); });
+    }
+
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js';
+    import { getAuth, setPersistence, browserLocalPersistence, signInWithEmailAndPassword, onAuthStateChanged, GoogleAuthProvider, signInWithPopup } from 'https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js';
+    import { getFirestore, doc, getDoc } from 'https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js';
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCFNtyfTV9UaqFD_RfjqGAfrY4YbvoibVU",
+      authDomain: "expense-categorization-d5c11.firebaseapp.com",
+      projectId: "expense-categorization-d5c11"
+    };
+
+    let auth;
+    let db;
+    const msg = document.getElementById('msg');
+    (async () => {
+      try {
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+        await setPersistence(auth, browserLocalPersistence);
+        onAuthStateChanged(auth, async (user) => {
+          // Do not auto-redirect; allow explicit navigation after successful login
+          if (user) {
+            try {
+              const token = await user.getIdToken();
+              localStorage.setItem('idToken', token);
+              if (db) {
+                const snap = await getDoc(doc(db, 'users', user.uid));
+                const role = (snap.exists() && snap.data()?.role) ? snap.data().role : 'employee';
+                localStorage.setItem('role', role);
+              }
+            } catch {}
+          }
+        });
+      } catch(e) {
+        console.warn('Firebase init skipped:', e?.message || e);
+      }
+    })();
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      msg.textContent = '';
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      if(auth){
+        try{
+          const cred = await signInWithEmailAndPassword(auth, email, password);
+          const token = await cred.user.getIdToken();
+          localStorage.setItem('idToken', token);
+          try {
+            if (db) {
+              const snap = await getDoc(doc(db, 'users', cred.user.uid));
+              const role = (snap.exists() && snap.data()?.role) ? snap.data().role : 'employee';
+              localStorage.setItem('role', role);
+            }
+          } catch {}
+          window.location.href = '/dashboard.html';
+        }catch(err){ msg.textContent = err?.message || 'Login failed'; return; }
+      } else {
+        // Dev fallback without Firebase configured
+        localStorage.removeItem('idToken');
+        window.location.href = '/dashboard.html';
+      }
+    });
+
+    // Google sign-in
+    document.getElementById('googleBtn').addEventListener('click', async () => {
+      if(!auth){ window.location.href='/dashboard.html'; return; }
+      try{
+        const provider = new GoogleAuthProvider();
+        const cred = await signInWithPopup(auth, provider);
+        const token = await cred.user.getIdToken();
+        localStorage.setItem('idToken', token);
+        try {
+          if (db) {
+            const snap = await getDoc(doc(db, 'users', cred.user.uid));
+            const role = (snap.exists() && snap.data()?.role) ? snap.data().role : 'employee';
+            localStorage.setItem('role', role);
+          }
+        } catch {}
+        window.location.href = '/dashboard.html';
+      }catch(err){ msg.textContent = err?.message || 'Google sign-in failed'; }
+    });
+  </script>
+</body>
+</html>
+
+

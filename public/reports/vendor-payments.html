@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vendor Payment Report</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="logo"><span class="dot"></span> PayTrackr</div>
+      <nav class="menu">
+        <a href="/dashboard.html">Dashboard</a>
+        <a href="/reports.html" class="active">Reports</a>
+      </nav>
+      <div class="bottom">
+        <button class="ghost" id="logoutBtn" type="button">Log out</button>
+      </div>
+    </aside>
+    <main class="content">
+      <div class="topbar">
+        <div>
+          <h2 style="margin:0">Vendor Payment Report</h2>
+          <div class="muted">Top vendors, recurring/overdue vendors, Pareto analysis</div>
+        </div>
+        <div class="actions">
+          <select id="month"></select>
+          <select id="year"></select>
+          <button id="refreshBtn">Refresh</button>
+        </div>
+      </div>
+
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <div class="label">Total Expense</div>
+          <div class="value" id="kpiTotal">—</div>
+          <div class="sub" id="kpiPeriod">—</div>
+        </div>
+        <div class="kpi-card">
+          <div class="label">Top 20% Vendors Share</div>
+          <div class="value" id="kpiPareto">—</div>
+          <div class="sub">of monthly spend</div>
+        </div>
+      </section>
+
+      <section class="widget-grid">
+        <div class="widget-card">
+          <h3>Top 5 Vendors</h3>
+          <canvas id="topVendorsBar" height="140"></canvas>
+        </div>
+        <div class="widget-card">
+          <h3>Pareto Curve (80/20)</h3>
+          <canvas id="paretoChart" height="140"></canvas>
+        </div>
+      </section>
+
+      <section class="widget-card">
+        <h3>Vendors</h3>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Vendor</th>
+                <th class="right">Transactions</th>
+                <th class="right">Total Paid</th>
+                <th class="right">% of Total</th>
+                <th class="center">Recurring</th>
+                <th class="center">Overdue</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module">
+    import { authFetch, logout } from '/app.js';
+
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const monthSel = document.getElementById('month');
+    const yearSel = document.getElementById('year');
+    const now = new Date();
+    for(let i=1;i<=12;i++){ const o=document.createElement('option'); o.value=i; o.text=months[i-1]; if(i===now.getMonth()+1) o.selected=true; monthSel.appendChild(o); }
+    for(let y=now.getFullYear()-3;y<=now.getFullYear();y++){ const o=document.createElement('option'); o.value=y; o.text=y; if(y===now.getFullYear()) o.selected=true; yearSel.appendChild(o); }
+
+    function currency(n){ return new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(n||0); }
+
+    let topChart, paretoChart;
+
+    async function load(){
+      const y=yearSel.value, m=monthSel.value;
+      const res = await authFetch(`/reports/vendor-payments?year=${y}&month=${m}`);
+      if(!res.ok){ alert('Failed to load report'); return; }
+      const data = await res.json();
+
+      document.getElementById('kpiPeriod').textContent = data.period;
+      document.getElementById('kpiTotal').textContent = currency(data.totalExpense||0);
+      const p = data.paretoInsight?.topVendorPercent ?? 0;
+      document.getElementById('kpiPareto').textContent = p + '%';
+
+      // Top 5 bar chart
+      const labelsTop = (data.top5||[]).map(v=>v.vendor||'—');
+      const valuesTop = (data.top5||[]).map(v=>v.totalPaid||0);
+      if(topChart) topChart.destroy();
+      topChart = new Chart(document.getElementById('topVendorsBar'),{
+        type:'bar',
+        data:{ labels:labelsTop, datasets:[{ label:'Spend', data:valuesTop, backgroundColor:'#a78bfa' }] },
+        options:{ scales:{ y:{ beginAtZero:true } } }
+      });
+
+      // Pareto chart: bars = vendor spend, line = cumulative %
+      const labels = (data.vendors||[]).map(v=>v.vendor||'—');
+      const values = (data.vendors||[]).map(v=>v.totalPaid||0);
+      const cumulative = (data.vendors||[]).map(v=>v.cumulativePercent||0);
+      if(paretoChart) paretoChart.destroy();
+      const ctx = document.getElementById('paretoChart').getContext('2d');
+      paretoChart = new Chart(ctx,{
+        data:{
+          labels,
+          datasets:[
+            { type:'bar', label:'Spend', data:values, backgroundColor:'#60a5fa', yAxisID:'y' },
+            { type:'line', label:'Cumulative %', data:cumulative, borderColor:'#f59e0b', yAxisID:'y1', tension:.3 }
+          ]
+        },
+        options:{
+          scales:{
+            y:{ beginAtZero:true, title:{ display:true, text:'Spend' } },
+            y1:{ beginAtZero:true, max:100, position:'right', grid:{ drawOnChartArea:false }, title:{ display:true, text:'Cumulative %' } }
+          },
+          plugins:{ legend:{ position:'bottom' } }
+        }
+      });
+
+      // Table
+      const tbody = document.getElementById('rows');
+      tbody.innerHTML = '';
+      (data.vendors||[]).forEach(v=>{
+        const tr=document.createElement('tr');
+        tr.innerHTML = `
+          <td>${v.vendor||'—'}</td>
+          <td class="right">${v.transactionCount||0}</td>
+          <td class="right">${currency(v.totalPaid||0)}</td>
+          <td class="right">${(v.percentOfTotal||0)}%</td>
+          <td class="center">${v.hasRecurring? '🟢' : '—'}</td>
+          <td class="center">${v.hasOverdue? '🔴' : '—'}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    document.getElementById('refreshBtn').addEventListener('click', load);
+    document.getElementById('logoutBtn')?.addEventListener('click', logout);
+    load();
+  </script>
+</body>
+</html>

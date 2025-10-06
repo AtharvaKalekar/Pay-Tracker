@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Add Payment</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="logo"><span class="dot"></span> PayTrackr</div>
+      <nav class="menu">
+        <a href="/dashboard.html">Dashboard</a>
+        <a class="active" href="/addPayment.html">Add Payment</a>
+        <a href="/paymentList.html">Payments</a>
+        <a href="/approvedPayments.html">Approved Payments</a>
+        <a href="/reports.html">Reports</a>
+        <a href="/profile.html">Profile</a>
+      </nav>
+      <div class="bottom">
+        <button class="ghost" id="logoutBtn" type="button">Log out</button>
+      </div>
+    </aside>
+    <main class="content">
+      <div class="topbar">
+        <div>
+          <h2 style="margin:0">Add Payment</h2>
+          <div class="muted">Plan and record a new company payment</div>
+        </div>
+        <div class="actions">
+          <button id="themeToggle" class="secondary" type="button">Toggle theme</button>
+        </div>
+      </div>
+      <div class="widget-card">
+        <h3 style="margin:0 0 8px 0;">Add Payment · Smart guidance</h3>
+        <p class="muted" style="margin:0 0 12px 0;">Use clear, action-oriented descriptions so we can auto-categorize and power better reports. Examples below can auto-fill the form.</p>
+        <div class="guidance-visual" aria-hidden="true">
+          <svg viewBox="0 0 600 180" xmlns="http://www.w3.org/2000/svg">
+            <!-- Floating cards -->
+            <g class="float" opacity="0.9">
+              <rect x="40" y="36" rx="10" ry="10" width="160" height="90" fill="rgba(255,255,255,0.75)" stroke="var(--border)"/>
+              <rect x="60" y="56" rx="6" ry="6" width="40" height="10" fill="rgba(59,130,246,.6)" />
+              <rect x="60" y="76" rx="6" ry="6" width="100" height="10" fill="rgba(59,130,246,.2)" />
+              <rect x="60" y="96" rx="6" ry="6" width="80" height="10" fill="rgba(59,130,246,.2)" />
+            </g>
+            <g class="float2" opacity="0.9">
+              <rect x="390" y="70" rx="10" ry="10" width="170" height="70" fill="rgba(255,255,255,0.75)" stroke="var(--border)"/>
+              <rect x="410" y="90" rx="6" ry="6" width="120" height="10" fill="rgba(34,211,238,.35)" />
+              <rect x="410" y="108" rx="6" ry="6" width="80" height="10" fill="rgba(34,211,238,.18)" />
+            </g>
+
+            <!-- Dashed flow line -->
+            <path class="dash" d="M220,80 C260,30 340,30 380,80" stroke="rgba(59,130,246,.45)" stroke-width="2" fill="none" />
+
+            <!-- Icons -->
+            <g transform="translate(280,120)" class="float" opacity="0.9">
+              <circle cx="0" cy="0" r="12" fill="rgba(59,130,246,.85)" />
+              <path d="M -4 0 L -1 3 L 5 -3" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" />
+            </g>
+            <g transform="translate(320,52)" class="float2" opacity="0.9">
+              <circle cx="0" cy="0" r="10" fill="rgba(34,211,238,.85)" />
+              <rect x="-4" y="-4" width="8" height="8" fill="#fff" opacity=".95" />
+            </g>
+          </svg>
+        </div>
+        <div style="margin-top:12px;">
+          <div class="muted" style="margin-bottom:6px;">Try an example (click to auto-fill):</div>
+          <div class="feature-chips">
+            <button type="button" class="chip example-chip" data-desc="Monthly electricity bill for HQ" data-type="utility" data-recurring="1" data-rule="monthly" data-dept="Operations" data-vendor="PowerGrid">⚡ Utility (Monthly)</button>
+            <button type="button" class="chip example-chip" data-desc="AWS EC2 usage for Prod" data-type="operations" data-recurring="1" data-rule="monthly" data-dept="IT" data-vendor="Amazon Web Services">☁️ Cloud Ops</button>
+            <button type="button" class="chip example-chip" data-desc="Google Workspace subscription" data-type="vendor" data-recurring="1" data-rule="monthly" data-dept="IT" data-vendor="Google">📦 SaaS Subscription</button>
+            <button type="button" class="chip example-chip" data-desc="August salary run" data-type="salary" data-recurring="1" data-rule="monthly" data-dept="HR" data-vendor="Payroll">👥 Salary</button>
+          </div>
+        </div>
+      </div>
+      <div class="container">
+        <form id="form">
+      <div class="row">
+        <div>
+          <label>Payment ID</label>
+          <input id="paymentId" required />
+        </div>
+        <div>
+          <label>Amount</label>
+          <input id="amount" type="number" required />
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>Date</label>
+          <input id="date" type="date" required />
+        </div>
+        <div>
+          <label>Priority</label>
+          <select id="priority">
+            <option value="1">1 (Urgent)</option>
+            <option value="2">2</option>
+            <option value="3" selected>3</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>Department</label>
+          <input id="department" placeholder="HR, Ops, IT" />
+        </div>
+        <div>
+          <label>Vendor</label>
+          <input id="vendor" />
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>Type</label>
+          <select id="type">
+            <option value="vendor" selected>Vendor</option>
+            <option value="salary">Salary</option>
+            <option value="utility">Utility</option>
+            <option value="marketing">Marketing</option>
+          </select>
+        </div>
+        <div>
+          <label>Recurring</label>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <input id="isRecurring" type="checkbox" />
+            <select id="recurrenceRule">
+              <option value="">One-time</option>
+              <option value="monthly">Monthly</option>
+              <option value="weekly">Weekly</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <label>Description (used to auto-categorize)</label>
+      <input id="description" placeholder="e.g., electricity bill for office" />
+      <button type="submit">Submit</button>
+      <span id="msg" class="muted"></span>
+        </form>
+      </div>
+    </main>
+  </div>
+  <script type="module">
+    import { authFetch, logout, showToast, initTheme, toggleTheme, getCurrentTheme } from '/app.js';
+    // Init theme and wire toggle
+    initTheme();
+    const tBtn = document.getElementById('themeToggle');
+    if(tBtn){
+      const setLabel = () => { tBtn.textContent = getCurrentTheme()==='dark' ? 'Light mode' : 'Dark mode'; };
+      setLabel();
+      tBtn.addEventListener('click', ()=>{ toggleTheme(); setLabel(); });
+    }
+    // Require login: if no token, redirect to login page
+    const token = localStorage.getItem('idToken');
+    if(!token){ window.location.href = '/index.html'; }
+    document.getElementById('form').addEventListener('submit', async (e)=>{
+      e.preventDefault();
+      const body = {
+        paymentId: paymentId.value,
+        amount: Number(amount.value),
+        date: date.value,
+        department: department.value,
+        vendor: vendor.value,
+        priority: Number(priority.value),
+        description: description.value,
+        type: type.value,
+        isRecurring: !!isRecurring.checked,
+        recurrenceRule: recurrenceRule.value || undefined,
+        status: 'pending'
+      };
+      try{
+        const res = await authFetch('/payments',{ method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+        if(res.ok){ msg.textContent = 'Saved!'; e.target.reset(); return; }
+        let detail = '';
+        try{ const j = await res.json(); detail = j?.error || JSON.stringify(j); }catch{}
+        msg.textContent = `Error saving payment (status ${res.status}) ${detail?'- '+detail:''}`;
+      }catch(err){
+        msg.textContent = `Network error: ${err?.message||err}`;
+      }
+    });
+    // Logout wiring
+    document.getElementById('logoutBtn')?.addEventListener('click', logout);
+
+    // Example chips: auto-fill form fields
+    document.querySelectorAll('.example-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        try{
+          const desc = btn.getAttribute('data-desc') || '';
+          const dept = btn.getAttribute('data-dept') || '';
+          const vend = btn.getAttribute('data-vendor') || '';
+          const typ  = btn.getAttribute('data-type') || 'vendor';
+          const recur = btn.getAttribute('data-recurring') === '1';
+          const rule = btn.getAttribute('data-rule') || '';
+          // Apply
+          document.getElementById('description').value = desc;
+          document.getElementById('department').value = dept;
+          document.getElementById('vendor').value = vend;
+          document.getElementById('type').value = typ;
+          const recurEl = document.getElementById('isRecurring');
+          const ruleEl = document.getElementById('recurrenceRule');
+          if(recurEl){ recurEl.checked = recur; }
+          if(ruleEl){ ruleEl.value = rule; }
+          showToast('Example applied. Review and submit.', 'success');
+        } catch(e){ /* no-op */ }
+      });
+    });
+  </script>
+</body>
+</html>
+
+

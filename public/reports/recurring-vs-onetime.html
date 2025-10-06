@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Recurring vs One-Time</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="logo"><span class="dot"></span> PayTrackr</div>
+      <nav class="menu">
+        <a href="/dashboard.html">Dashboard</a>
+        <a href="/reports.html" class="active">Reports</a>
+      </nav>
+      <div class="bottom">
+        <button class="ghost" id="logoutBtn" type="button">Log out</button>
+      </div>
+    </aside>
+    <main class="content">
+      <div class="topbar">
+        <div>
+          <h2 style="margin:0">Recurring vs One-Time Payments</h2>
+          <div class="muted">Split, trend, and stability insights</div>
+        </div>
+        <div class="actions">
+          <select id="month"></select>
+          <select id="year"></select>
+          <button id="refreshBtn">Refresh</button>
+        </div>
+      </div>
+
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <div class="label">Recurring Share</div>
+          <div class="value" id="kpiRecurring">—</div>
+          <div class="sub" id="kpiPeriod">—</div>
+        </div>
+        <div class="kpi-card">
+          <div class="label">Stability</div>
+          <div class="value" id="kpiStability">—</div>
+          <div class="sub" id="kpiCV">Coefficient of Variation</div>
+        </div>
+      </section>
+
+      <section class="widget-grid">
+        <div class="widget-card">
+          <h3>Current Month Split</h3>
+          <canvas id="splitPie" height="140"></canvas>
+        </div>
+        <div class="widget-card">
+          <h3>6-Month Trend (Recurring vs One-Time)</h3>
+          <canvas id="trendLine" height="140"></canvas>
+        </div>
+      </section>
+
+      <section class="widget-card">
+        <h3>Insight</h3>
+        <p class="muted" id="insightText"></p>
+      </section>
+    </main>
+  </div>
+
+  <script type="module">
+    import { authFetch, logout } from '/app.js';
+
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const monthSel = document.getElementById('month');
+    const yearSel = document.getElementById('year');
+    const now = new Date();
+    for(let i=1;i<=12;i++){ const o=document.createElement('option'); o.value=i; o.text=months[i-1]; if(i===now.getMonth()+1) o.selected=true; monthSel.appendChild(o); }
+    for(let y=now.getFullYear()-3;y<=now.getFullYear();y++){ const o=document.createElement('option'); o.value=y; o.text=y; if(y===now.getFullYear()) o.selected=true; yearSel.appendChild(o); }
+
+    function currency(n){ return new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(n||0); }
+
+    let pieChart, trendChart;
+
+    async function load(){
+      const y=yearSel.value, m=monthSel.value;
+      const res = await authFetch(`/reports/recurring-vs-onetime?year=${y}&month=${m}`);
+      if(!res.ok){ alert('Failed to load report'); return; }
+      const data = await res.json();
+
+      // KPIs
+      document.getElementById('kpiPeriod').textContent = data.period;
+      const rPct = data.insight?.recurringPercent ?? 0;
+      document.getElementById('kpiRecurring').textContent = rPct + '%';
+      const cv = data.insight?.coefficientOfVariation ?? 0;
+      document.getElementById('kpiStability').textContent = data.insight?.stabilityRating || '—';
+      document.getElementById('kpiCV').textContent = `Coefficient of Variation: ${Math.round(cv)}%`;
+
+      // Split pie
+      const rec = data.currentMonth?.recurring?.total || 0;
+      const one = data.currentMonth?.oneTime?.total || 0;
+      pieChart?.destroy();
+      pieChart = new Chart(document.getElementById('splitPie'),{
+        type:'doughnut',
+        data:{ labels:['Recurring','One-Time'], datasets:[{ data:[rec, one], backgroundColor:['#60a5fa','#fca5a5'] }] },
+        options:{ plugins:{ legend:{ position:'bottom' } } }
+      });
+
+      // Trend line (stacked lines)
+      const hist = data.historical || [];
+      const byMonthKey = (d)=>`${d.year}-${String(d.month).padStart(2,'0')}`;
+      const labels = [...new Set(hist.map(byMonthKey))];
+      const recSeries = labels.map(k=>{
+        const item = hist.find(h=>byMonthKey(h)===k && h.isRecurring);
+        return item?.total || 0;
+      });
+      const oneSeries = labels.map(k=>{
+        const item = hist.find(h=>byMonthKey(h)===k && !h.isRecurring);
+        return item?.total || 0;
+      });
+
+      trendChart?.destroy();
+      trendChart = new Chart(document.getElementById('trendLine'),{
+        type:'line',
+        data:{ labels, datasets:[
+          { label:'Recurring', data:recSeries, borderColor:'#60a5fa', backgroundColor:'rgba(96,165,250,.2)', fill:true, tension:.35 },
+          { label:'One-Time', data:oneSeries, borderColor:'#f87171', backgroundColor:'rgba(248,113,113,.2)', fill:true, tension:.35 }
+        ]},
+        options:{ plugins:{ legend:{ position:'bottom' } } }
+      });
+
+      // Insight
+      document.getElementById('insightText').textContent = data.insight?.message || '';
+    }
+
+    document.getElementById('refreshBtn').addEventListener('click', load);
+    document.getElementById('logoutBtn')?.addEventListener('click', logout);
+    load();
+  </script>
+</body>
+</html>

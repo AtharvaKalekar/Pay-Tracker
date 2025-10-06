@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Profile</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="logo"><span class="dot"></span> PayTrackr</div>
+      <nav class="menu">
+        <a href="/dashboard.html">Dashboard</a>
+        <a href="/addPayment.html">Add Payment</a>
+        <a href="/paymentList.html">Payments</a>
+        <a href="/approvedPayments.html">Approved Payments</a>
+        <a href="/reports.html">Reports</a>
+        <a class="active" href="/profile.html">Profile</a>
+      </nav>
+      <div class="bottom">
+        <button class="ghost" id="logoutBtn" type="button">Log out</button>
+      </div>
+    </aside>
+    <main class="content">
+      <div class="topbar">
+        <div>
+          <h2 style="margin:0">Your Profile</h2>
+          <div class="muted">Manage your account info</div>
+        </div>
+        <div class="actions">
+          <button id="themeToggle" class="secondary" type="button">Toggle theme</button>
+        </div>
+      </div>
+
+      <!-- Profile header -->
+      <div class="widget-card">
+        <div style="display:flex; align-items:center; gap:14px;">
+          <div class="avatar" id="avatar">U</div>
+          <div style="display:flex; flex-direction:column; gap:6px;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <strong id="hdrName">—</strong>
+              <span id="vRole" class="pill">—</span>
+            </div>
+            <div class="muted" id="hdrEmail">—</div>
+          </div>
+        </div>
+      </div>
+
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <div class="label">Display name</div>
+          <div class="value" id="vName">—</div>
+          <div class="sub">Shown across the app</div>
+        </div>
+        <div class="kpi-card">
+          <div class="label">Email</div>
+          <div class="value" id="vEmail">—</div>
+          <div class="sub">Sign-in email <span id="vVerified" class="badge" style="margin-left:8px;">—</span></div>
+        </div>
+        <div class="kpi-card">
+          <div class="label">Account</div>
+          <div class="value" id="vUid" style="font-size:14px; word-break:break-all;">—</div>
+          <div class="sub">UID • <span id="vCreated">—</span></div>
+        </div>
+      </section>
+
+      <section class="widget-grid">
+        <div class="widget-card">
+          <h3>Account details</h3>
+          <div class="row">
+            <div>
+              <label>Last login</label>
+              <input id="vLastLogin" disabled />
+            </div>
+            <div>
+              <label>Created</label>
+              <input id="vCreatedInput" disabled />
+            </div>
+          </div>
+          <div style="margin-top:8px">
+            <button id="btnVerify" class="secondary" type="button" style="display:none;">Send verification email</button>
+            <button id="btnReset" class="ghost" type="button" style="margin-left:8px;">Send password reset</button>
+          </div>
+        </div>
+        <div class="widget-card">
+          <h3>Edit profile</h3>
+          <form id="formProfile">
+            <label>Display name</label>
+            <input id="displayName" placeholder="Your name" />
+            <div class="row">
+              <div>
+                <label>Phone</label>
+                <input id="phone" placeholder="+91 ..." />
+              </div>
+              <div>
+                <label>Department</label>
+                <input id="department" placeholder="Finance / IT / HR" />
+              </div>
+            </div>
+            <label>Role</label>
+            <input id="role" placeholder="admin / viewer" />
+            <button type="submit">Save</button>
+            <span id="msg" class="muted"></span>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module">
+    import { logout, showToast, initTheme, toggleTheme, getCurrentTheme } from '/app.js';
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js';
+    import { getAuth, onAuthStateChanged, updateProfile, sendEmailVerification, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js';
+    import { getFirestore, doc, getDoc, setDoc } from 'https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js';
+
+    const firebaseConfig = { apiKey:'AIzaSyCFNtyfTV9UaqFD_RfjqGAfrY4YbvoibVU', authDomain:'expense-categorization-d5c11.firebaseapp.com', projectId:'expense-categorization-d5c11' };
+
+    const app = initializeApp(firebaseConfig);
+    // Init theme and wire toggle
+    initTheme();
+    const tBtn = document.getElementById('themeToggle');
+    if(tBtn){
+      const setLabel = () => { tBtn.textContent = getCurrentTheme()==='dark' ? 'Light mode' : 'Dark mode'; };
+      setLabel();
+      tBtn.addEventListener('click', ()=>{ toggleTheme(); setLabel(); });
+    }
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    const vName = document.getElementById('vName');
+    const vEmail = document.getElementById('vEmail');
+    const vStatus = document.getElementById('vStatus');
+    const hdrName = document.getElementById('hdrName');
+    const hdrEmail = document.getElementById('hdrEmail');
+    const avatar = document.getElementById('avatar');
+    const displayName = document.getElementById('displayName');
+    const phone = document.getElementById('phone');
+    const department = document.getElementById('department');
+    const role = document.getElementById('role');
+    const msg = document.getElementById('msg');
+    const vVerified = document.getElementById('vVerified');
+    const vLastLogin = document.getElementById('vLastLogin');
+    const vCreatedInput = document.getElementById('vCreatedInput');
+    const btnVerify = document.getElementById('btnVerify');
+
+    onAuthStateChanged(auth, async (user) => {
+      if(!user){ window.location.href='/index.html'; return; }
+      vName.textContent = user.displayName || '—';
+      hdrName.textContent = user.displayName || '—';
+      vEmail.textContent = user.email || '—';
+      hdrEmail.textContent = user.email || '—';
+      try{
+        const initial = (user.displayName||user.email||'?').trim().charAt(0).toUpperCase();
+        avatar.textContent = initial || 'U';
+      } catch {}
+      vStatus.textContent = 'Signed in';
+      document.getElementById('vUid').textContent = user.uid;
+      const created = user.metadata?.creationTime || '';
+      const last = user.metadata?.lastSignInTime || '';
+      document.getElementById('vCreated').textContent = created || '—';
+      vLastLogin.value = last || '';
+      vCreatedInput.value = created || '';
+      vVerified.textContent = user.emailVerified ? 'Verified' : 'Unverified';
+      vVerified.classList.toggle('success', user.emailVerified);
+      vVerified.classList.toggle('danger', !user.emailVerified);
+      btnVerify.style.display = user.emailVerified ? 'none' : 'inline-flex';
+
+      // Prefill editable fields
+      displayName.value = user.displayName || '';
+      // Local fallback for immediate display
+      try {
+        const cachedRole = localStorage.getItem('role');
+        if (cachedRole) { document.getElementById('vRole').textContent = cachedRole; }
+        const cachedPhone = localStorage.getItem('phone');
+        if (cachedPhone && !phone.value) phone.value = cachedPhone;
+        const cachedDept = localStorage.getItem('department');
+        if (cachedDept && !department.value) department.value = cachedDept;
+      } catch {}
+
+      // Load extended fields from Firestore: users/{uid}
+      try{
+        const snap = await getDoc(doc(db, 'users', user.uid));
+        if(snap.exists()){
+          const data = snap.data();
+          if(data.phone) phone.value = data.phone;
+          if(data.department) department.value = data.department;
+          if(data.role) role.value = data.role;
+          if(data.role) document.getElementById('vRole').textContent = data.role;
+          // no photoURL editing here anymore
+        }
+      }catch(e){ console.warn('Failed to load profile doc', e?.message||e); }
+    });
+
+    document.getElementById('logoutBtn')?.addEventListener('click', logout);
+
+    document.getElementById('formProfile').addEventListener('submit', async (e)=>{
+      e.preventDefault();
+      const user = auth.currentUser;
+      if(!user){ msg.textContent='Not signed in'; return; }
+      try{
+        const payload = { displayName: displayName.value.trim() || null };
+        await updateProfile(user, payload);
+        // Persist extended fields in Firestore
+        await setDoc(doc(db, 'users', user.uid), {
+          phone: phone.value.trim() || null,
+          department: department.value.trim() || null,
+          role: role.value.trim() || null,
+          updatedAt: new Date(),
+        }, { merge: true });
+        showToast('Profile updated','success');
+        vName.textContent = user.displayName || '—';
+        msg.textContent = 'Saved';
+      }catch(err){ msg.textContent = err?.message || 'Update failed'; }
+    });
+
+    btnVerify.addEventListener('click', async ()=>{
+      const user = auth.currentUser; if(!user) return;
+      try{ await sendEmailVerification(user); showToast('Verification email sent','success'); }
+      catch(err){ showToast(err?.message||'Failed to send email','danger'); }
+    });
+
+    document.getElementById('btnReset')?.addEventListener('click', async ()=>{
+      const user = auth.currentUser; if(!user || !user.email) return;
+      try{ await sendPasswordResetEmail(auth, user.email); showToast('Password reset email sent','success'); }
+      catch(err){ showToast(err?.message||'Failed to send reset email','danger'); }
+    });
+  </script>
+</body>
+</html>

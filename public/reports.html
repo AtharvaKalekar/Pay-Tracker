@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reports - PayTrackr</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    .report-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 16px;
+    }
+    .report-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      text-decoration: none;
+      color: var(--text);
+      box-shadow: 0 6px 18px rgba(17,24,39,.06);
+      transition: transform .12s ease, box-shadow .2s ease, border-color .2s ease;
+      display: block;
+    }
+    .report-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 24px rgba(17,24,39,.12);
+      border-color: var(--accent);
+    }
+    .report-card .icon {
+      font-size: 24px;
+      margin-bottom: 10px;
+      color: var(--accent);
+    }
+    .report-card h3 {
+      margin: 0 0 6px 0;
+      font-size: 16px;
+    }
+    .report-card p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .report-card .tag {
+      display: inline-block;
+      padding: 4px 8px;
+      font-size: 12px;
+      font-weight: 700;
+      border-radius: 999px;
+      margin-top: 10px;
+      border: 1px solid var(--border);
+      background: #eef4ff;
+      color: #1f2a44;
+    }
+    .tag.core { background: #eaf1ff; color:#1e40af; }
+    .tag.actionable { background: #ffe8ea; color:#991b1b; }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="logo"><span class="dot"></span> PayTrackr</div>
+      <nav class="menu">
+        <a href="/dashboard.html">Dashboard</a>
+        <a href="/addPayment.html">Add Payment</a>
+        <a href="/paymentList.html">Payments</a>
+        <a href="/approvedPayments.html">Approved Payments</a>
+        <a class="active" href="/reports.html">Reports</a>
+        <a href="/profile.html">Profile</a>
+      </nav>
+      <div class="bottom">
+        <button class="ghost" id="logoutBtn" type="button">Log out</button>
+      </div>
+    </aside>
+    <main class="content">
+      <div class="topbar">
+        <div>
+          <h2 style="margin:0">Financial Reports</h2>
+          <div class="muted">Generate insights and analyze financial data</div>
+        </div>
+        <div class="actions">
+          <button id="themeToggle" class="secondary" type="button">Toggle theme</button>
+        </div>
+      </div>
+
+      <section class="report-grid">
+        <!-- Monthly Expense Summary -->
+        <a href="/reports/monthly-summary.html" class="report-card">
+          <div class="icon">📊</div>
+          <h3>Monthly Expense Summary</h3>
+          <p>Analyze total spending with a breakdown by category. Compare with previous months to identify trends.</p>
+          <span class="tag core">Core Report</span>
+        </a>
+
+        <!-- Department-Wise Expense Report -->
+        <a href="/reports/department-wise.html" class="report-card">
+          <div class="icon">🏢</div>
+          <h3>Department-Wise Expenses</h3>
+          <p>Compare spending across departments, track budget utilization, and identify high-cost centers.</p>
+          <span class="tag core">Core Report</span>
+        </a>
+
+        <!-- Vendor Payment Report -->
+        <a href="/reports/vendor-payments.html" class="report-card">
+          <div class="icon">📦</div>
+          <h3>Vendor Payment Report</h3>
+          <p>Get a detailed overview of vendor payments, highlight top vendors, and apply Pareto analysis (80/20 rule).</p>
+          <span class="tag core">Core Report</span>
+        </a>
+
+        <!-- Recurring vs. One-Time Payments -->
+        <a href="/reports/recurring-vs-onetime.html" class="report-card">
+          <div class="icon">🔄</div>
+          <h3>Recurring vs. One-Time</h3>
+          <p>Identify recurring costs to understand your baseline monthly spend and analyze cost stability over time.</p>
+          <span class="tag core">Core Report</span>
+        </a>
+
+        <!-- Pending & Overdue Payments -->
+        <a href="/reports/pending-overdue.html" class="report-card">
+          <div class="icon">🔴</div>
+          <h3>Pending & Overdue Payments</h3>
+          <p>Track all pending and overdue payments. Filter by due date, priority, or vendor and take action.</p>
+          <span class="tag actionable">Actionable</span>
+        </a>
+      </section>
+
+    </main>
+  </div>
+  <script type="module">
+    import { logout, initTheme, toggleTheme, getCurrentTheme } from '/app.js';
+    // Init theme and wire toggle
+    initTheme();
+    const tBtn = document.getElementById('themeToggle');
+    if(tBtn){
+      const setLabel = () => { tBtn.textContent = getCurrentTheme()==='dark' ? 'Light mode' : 'Dark mode'; };
+      setLabel();
+      tBtn.addEventListener('click', ()=>{ toggleTheme(); setLabel(); });
+    }
+    document.getElementById('logoutBtn')?.addEventListener('click', logout);
+  </script>
+</body>
+</html>
+
+
+
